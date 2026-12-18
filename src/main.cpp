@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
-#include <imgui_impl_SDL3.h>
+#include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
 constexpr int WINDOW_MINIMUM_WIDTH = 1280;
@@ -15,6 +15,25 @@ namespace
 {
     SDL_Renderer *renderer;
     SDL_Window *window;
+    ImGuiStyle unscaled_style;
+
+    bool UpdateDisplayScale()
+    {
+        const float display_scale = SDL_GetWindowDisplayScale(window);
+        const float pixel_density = SDL_GetWindowPixelDensity(window);
+        if (display_scale <= 0.0f || pixel_density <= 0.0f)
+        {
+            SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Unable to get window display scale: %s", SDL_GetError());
+            return false;
+        }
+
+        const float scale = display_scale / pixel_density;
+        ImGuiStyle &style = ImGui::GetStyle();
+        style = unscaled_style;
+        style.ScaleAllSizes(scale);
+        style.FontScaleDpi = scale;
+        return true;
+    }
 } // namespace
 
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
@@ -38,10 +57,17 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     }
 
     IMGUI_CHECKVERSION();
+
     ImGui::CreateContext();
+    unscaled_style = ImGui::GetStyle();
 
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
+
+    if (!UpdateDisplayScale())
+    {
+        return SDL_APP_FAILURE;
+    }
 
     return SDL_APP_CONTINUE;
 }
@@ -50,13 +76,14 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 {
     SDL_RenderClear(renderer);
 
-    ImGui_ImplSDL3_NewFrame();
     ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
 
     ImGui::NewFrame();
     {
         if (ImGui::Begin("Hello"))
         {
+            ImGui::Text("Hello, world!");
             if (ImGui::Button("Hello World"))
             {
                 SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Hello", "Hello World", window);
@@ -67,6 +94,13 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
     ImGui::EndFrame();
     ImGui::Render();
+
+    const ImVec2 framebuffer_scale = ImGui::GetIO().DisplayFramebufferScale;
+    if (!SDL_SetRenderScale(renderer, framebuffer_scale.x, framebuffer_scale.y))
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Unable to set renderer scale: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
 
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
@@ -80,6 +114,13 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (event->type == SDL_EVENT_QUIT)
     {
         return SDL_APP_SUCCESS;
+    }
+    if (event->type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED && event->window.windowID == SDL_GetWindowID(window))
+    {
+        if (!UpdateDisplayScale())
+        {
+            return SDL_APP_FAILURE;
+        }
     }
 
     return SDL_APP_CONTINUE;
