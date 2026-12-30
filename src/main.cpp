@@ -106,6 +106,12 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_SetRenderDrawColorFloat(renderer, 0.1f, 0.1f, 0.1f, 1.0f);
     SDL_RenderClear(renderer);
 
+    // Start scene drawing code.
+    SDL_SetRenderDrawColorFloat(renderer, 1.0f, 0.0f, 0.0f, 1.0f);
+    SDL_FRect rect = { 50.0f, 50.0f, 100.0f, 100.0f };
+    SDL_RenderFillRect(renderer, &rect);
+    // End scene drawing code.
+
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
 
