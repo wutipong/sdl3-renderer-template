@@ -13,7 +13,7 @@
 
 constexpr int WINDOW_MINIMUM_WIDTH = 1280;
 constexpr int WINDOW_MINIMUM_HEIGHT = 720;
-constexpr char WINDOW_TITLE[] = "SDL3 template";
+constexpr char WINDOW_TITLE[] = "SDL3 Renderer Template";
 constexpr auto WINDOW_FLAGS = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
 namespace
