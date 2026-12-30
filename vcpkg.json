@@ -1,5 +1,5 @@
 {
-  "name": "font-render-tester",
+  "name": "sdl3-renderer-template",
   "version-string": "0.1.0-dev",
   "dependencies": [
     "sdl3",
