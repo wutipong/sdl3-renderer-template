@@ -21,7 +21,6 @@ find_package(imgui CONFIG REQUIRED)
 
 target_link_libraries(main PRIVATE
         SDL3::SDL3 
-        # SDL3::SDL3main
         imgui::imgui
 )
 

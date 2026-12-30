@@ -5,6 +5,11 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
+#include <cstddef>
+#include <array>
+#include <numeric>
+#include <algorithm>
+#include <cstdio>
 
 constexpr int WINDOW_MINIMUM_WIDTH = 1280;
 constexpr int WINDOW_MINIMUM_HEIGHT = 720;
@@ -13,9 +18,31 @@ constexpr auto WINDOW_FLAGS = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSI
 
 namespace
 {
+    template <std::size_t Capacity = 120>
+    struct FrameTimeHistory
+    {
+        std::array<float, Capacity> samples{};
+        std::size_t offset = 0;
+
+        void push(float ms)
+        {
+            samples[offset] = ms;
+            offset = (offset + 1) % Capacity;
+        }
+
+        float average() const
+        {
+            float sum = std::accumulate(samples.begin(), samples.end(), 0.0f);
+            return sum / static_cast<float>(Capacity);
+        }
+
+        float max_sample() const { return *std::max_element(samples.begin(), samples.end()); }
+    };
+
     SDL_Renderer *renderer;
     SDL_Window *window;
     ImGuiStyle unscaled_style;
+    FrameTimeHistory<> frameTimeHistory;
 
     bool UpdateDisplayScale()
     {
@@ -74,6 +101,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+    auto startTime = SDL_GetTicksNS();
+
+    SDL_SetRenderDrawColorFloat(renderer, 0.1f, 0.1f, 0.1f, 1.0f);
     SDL_RenderClear(renderer);
 
     ImGui_ImplSDLRenderer3_NewFrame();
@@ -90,6 +120,22 @@ SDL_AppResult SDL_AppIterate(void *appstate)
             }
         }
         ImGui::End();
+
+        if (ImGui::Begin("Performance"))
+        {
+            float avg = frameTimeHistory.average();
+            float max_ms = frameTimeHistory.max_sample();
+            float fps = (avg > 0.0f) ? (1000.0f / avg) : 0.0f;
+
+            char overlay[64];
+            std::snprintf(overlay, sizeof(overlay), "Avg: %.2f ms (%.0f FPS) | Max: %.2f ms", avg, fps, max_ms);
+
+            // Scale 0.0 ms to 33.3 ms (30 FPS ceiling) so 16.67 ms (60 FPS) sits right in the middle
+            ImGui::PlotLines("##frametime", frameTimeHistory.samples.data(),
+                             static_cast<int>(frameTimeHistory.samples.size()),
+                             static_cast<int>(frameTimeHistory.offset), overlay, 0.0f, 33.33f, ImVec2(300.0f, 80.0f));
+        }
+        ImGui::End();
     }
 
     ImGui::EndFrame();
@@ -104,6 +150,10 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
+
+    auto endTime = SDL_GetTicksNS();
+    frameTimeHistory.push((endTime - startTime) / 1'000'000.0f); // Convert nanoseconds to milliseconds
+
 
     return SDL_APP_CONTINUE;
 }
